@@ -56,7 +56,15 @@ goto WAIT
 call :SLEEP 3
 
 :OPEN
-start "" "%ENTRY%"
+rem 系统默认浏览器是联想 SLBrowser，WebGL 游戏在里面经常打不开。
+rem 优先用 Edge 或 Chrome；都没有时才退回系统默认。
+set "BROWSER="
+for %%B in ("%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" "%ProgramFiles%\Google\Chrome\Application\chrome.exe" "%LocalAppData%\Google\Chrome\Application\chrome.exe") do if not defined BROWSER if exist %%B set "BROWSER=%%~B"
+if defined BROWSER (
+    start "" "%BROWSER%" --new-window "%ENTRY%"
+) else (
+    start "" "%ENTRY%"
+)
 exit /b 0
 
 rem ============ 失败提示 ============
