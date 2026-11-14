@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:"><title>原逻辑离线迁移探针</title><style>html,body{margin:0;height:100%;background:#222}canvas{display:block}</style><body>
+<script>window.offlineRequests=[];window.probeErrors=[];window.addEventListener('error',e=>window.probeErrors.push(e.message));window.addEventListener('unhandledrejection',e=>window.probeErrors.push(String(e.reason)));</script>
+<script src="../apk-analysis/decoded/libs/laya.core.js"></script>
+<script src="libs/laya.webgl_2D.js"></script>
+<script src="../apk-analysis/decoded/libs/laya.ui.js"></script>
+<script src="../apk-analysis/decoded/libs/laya.trailCommon.js"></script>
+<script src="../apk-analysis/decoded/libs/laya.trail2D.js"></script>
+<script src="../apk-analysis/decoded/libs/spine-core-3.7.js"></script>
+<script src="../apk-analysis/decoded/libs/laya.spine.js"></script>
+<script src="bundle.offline.js?v=gm-management-2"></script>
+<script>Laya.URL.basePath=new URL('../apk-analysis/decoded/',location.href).href;</script>
+<script src="startup.offline.js"></script>
+<link rel="stylesheet" href="side-panels.css"><script src="side-panels.js?v=gm-management-2"></script></body></html>

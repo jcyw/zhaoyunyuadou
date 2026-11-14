@@ -1,0 +1,124 @@
+{
+  "ok": true,
+  "console": [
+    {
+      "type": "warning",
+      "text": "BulletFactory not available for SimpleDynamicArrow registration"
+    },
+    {
+      "type": "warning",
+      "text": "BulletFactory not available for SimpleHitAreaBullet registration"
+    },
+    {
+      "type": "warning",
+      "text": "BulletFactory not available for PikeBullet registration"
+    },
+    {
+      "type": "warning",
+      "text": "BulletFactory not available for KnifeBullet registration"
+    },
+    {
+      "type": "log",
+      "text": "武器注册文件已加载，所有武器类已注册到WeaponFactory"
+    },
+    {
+      "type": "log",
+      "text": "启动主流程"
+    },
+    {
+      "type": "log",
+      "text": "[LoadScene] startLoadFlow1"
+    },
+    {
+      "type": "log",
+      "text": "[PlatMgr] runLoadScenePreloadTasks j"
+    },
+    {
+      "type": "log",
+      "text": "[LoadScene] startLoadFlow2"
+    },
+    {
+      "type": "log",
+      "text": "[LoadScene] startLoadFlow4"
+    },
+    {
+      "type": "log",
+      "text": "打印测试 Map(54)"
+    },
+    {
+      "type": "log",
+      "text": "打印武器数据 Map(44)"
+    },
+    {
+      "type": "log",
+      "text": "打印不同品质不同种类的武器 [Array(5), Array(5), Array(5), Array(5), Array(5)]"
+    },
+    {
+      "type": "log",
+      "text": "[LoadScene] startLoadFlow6"
+    },
+    {
+      "type": "log",
+      "text": "Plat: 运行 LoadScene 启动阶段任务（登录）"
+    },
+    {
+      "type": "warning",
+      "text": "[Server] 未登录，跳过云端存档同步"
+    },
+    {
+      "type": "log",
+      "text": "当前玩家天数 1"
+    },
+    {
+      "type": "log",
+      "text": "打印ai数据 军士.一 4"
+    },
+    {
+      "type": "error",
+      "text": "本局对手强度预估 2"
+    },
+    {
+      "type": "log",
+      "text": "[TutorialMgr] 新手教程已启动，AI 难度 0，AI 攻击力 70%，无波数限制，不出现 Boss"
+    },
+    {
+      "type": "warning",
+      "text": "[offline-request] zyyad/game/start"
+    },
+    {
+      "type": "warning",
+      "text": "[Server] start game report failed External service disabled in original-logic-probe"
+    },
+    {
+      "type": "log",
+      "text": "当前对局的敌人出兵策略 [1, 1, 1.5, 1, 1.8, 2, 1, 1, 2, 1, 1, 1.3, 1, 1, 1.4, 1, 1, 1.5, 1, 1]"
+    },
+    {
+      "type": "log",
+      "text": "设置格子"
+    },
+    {
+      "type": "log",
+      "text": "[TutorialMgr] 游戏已加载，等待玩家完成第一次随机刷新"
+    },
+    {
+      "type": "log",
+      "text": "铲子"
+    },
+    {
+      "type": "log",
+      "text": "铲子"
+    },
+    {
+      "type": "log",
+      "text": "[TutorialMgr] 第一次随机刷新完成，显示放置指引"
+    },
+    {
+      "type": "log",
+      "text": "[TutorialMgr] 放置指引结束，开始出怪！"
+    }
+  ],
+  "errors": [],
+  "blocked": [],
+  "httpFailures": []
+}

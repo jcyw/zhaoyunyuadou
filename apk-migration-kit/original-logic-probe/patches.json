@@ -1,0 +1,31 @@
+{
+  "sourceSHA256": "59ad3d36374dcfaa8b8797762759b46c7313dbc2cac88f658a46db9eeef5ed7b",
+  "patches": [
+    {
+      "name": "local-ad-completion",
+      "matches": 1,
+      "old": "Dn(t,s){t&&t()}Tn(t){}share(t,s){t&&t()}",
+      "new": "Dn(t,s){t&&t()}Tn(t){t&&t()}share(t,s){t&&t()}"
+    },
+    {
+      "name": "offline-request",
+      "matches": 1,
+      "old": "request(s,i,h,e=\"get\",a=t.Oa){const n=new Laya.HttpRequest;let r=[\"Content-Type\",\"application/json\",\"authentication\",this.authentication];n.http.timeout=a,n.send(this.url+s,i,e,\"json\",r),n.once(Laya.Event.COMPLETE,this,()=>{const t=n.data;h.success&&h.success(t)}),n.once(Laya.Event.ERROR,this,t=>{h.fail&&h.fail(t)})}",
+      "new": "request(s,i,h,e=\"get\",a=t.Oa){console.warn(\"[offline-request]\",s);window.offlineRequests.push({path:s,method:e});h&&h.fail&&h.fail(\"External service disabled in original-logic-probe\")}"
+    },
+    {
+      "name": "desktop-platform",
+      "matches": 1,
+      "old": "Laya.Browser.onTTMiniGame?this.plat=new et:Laya.Browser.onWXMiniGame?this.plat=new nt:Laya.Browser.onAndroid?($.Instance,this.plat=new V):this.plat=new j,this.plat.init()",
+      "new": "this.plat=new j,this.plat.init()"
+    }
+  ],
+  "outputSHA256": "bc325492b5db7f1d0e8278467975836c995a67429d28b01eeae38e6d6a21330d",
+  "startup": {
+    "sourceSHA256": "4417599fd450b3db2958a7b47c48128796a43b5abbbae9c69003d7c0be5a0b41",
+    "outputSHA256": "3eadf8a70643754cf61eab7ce7cdd9639db055652bf9d8b322aaa13375204a63",
+    "matches": 1,
+    "old": "\"scaleMode\":\"fixedwidth\",\"screenMode\":\"none\",\"alignV\":\"top\",\"alignH\":\"left\"",
+    "new": "\"scaleMode\":\"showall\",\"screenMode\":\"none\",\"alignV\":\"middle\",\"alignH\":\"center\""
+  }
+}

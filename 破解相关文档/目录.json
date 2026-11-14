@@ -1,0 +1,68 @@
+{
+  "documents": [
+    {
+      "source": "docs/apk-local-migration-playbook.md",
+      "path": "docs/apk-local-migration-playbook.md"
+    },
+    {
+      "source": "docs/apk-reverse-engineering-method.md",
+      "path": "docs/apk-reverse-engineering-method.md"
+    },
+    {
+      "source": "docs/map-layout-evidence.md",
+      "path": "docs/map-layout-evidence.md"
+    },
+    {
+      "source": "docs/merge-recruit-evidence.md",
+      "path": "docs/merge-recruit-evidence.md"
+    },
+    {
+      "source": "docs/rebuild-problems-and-recovery.md",
+      "path": "docs/rebuild-problems-and-recovery.md"
+    },
+    {
+      "source": "docs/recruit-flow-evidence.md",
+      "path": "docs/recruit-flow-evidence.md"
+    },
+    {
+      "source": "docs/rules-reference.md",
+      "path": "docs/rules-reference.md"
+    },
+    {
+      "source": "docs/unit-config-evidence.md",
+      "path": "docs/unit-config-evidence.md"
+    },
+    {
+      "source": "docs/还原可行性报告.md",
+      "path": "docs/还原可行性报告.md"
+    },
+    {
+      "source": "docs/plans/2026-11-11-faithful-reconstruction.md",
+      "path": "docs/plans/2026-11-11-faithful-reconstruction.md"
+    },
+    {
+      "source": "docs/plans/2026-11-11-local-game-design.md",
+      "path": "docs/plans/2026-11-11-local-game-design.md"
+    },
+    {
+      "source": "docs/plans/2026-11-11-source-rewrite-progress.md",
+      "path": "docs/plans/2026-11-11-source-rewrite-progress.md"
+    },
+    {
+      "source": "docs/plans/2026-11-12-apk-rebuild-progress.md",
+      "path": "docs/plans/2026-11-12-apk-rebuild-progress.md"
+    },
+    {
+      "source": "apk-analysis/README.md",
+      "path": "apk-analysis/README.md"
+    },
+    {
+      "source": "original-logic-probe/README.md",
+      "path": "original-logic-probe/README.md"
+    },
+    {
+      "source": "apk-migration-kit/HANDOFF.md",
+      "path": "apk-migration-kit/HANDOFF.md"
+    }
+  ]
+}

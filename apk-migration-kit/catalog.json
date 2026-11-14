@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "title": "APK 逆向分析与本地迁移复用资料包",
+  "portable": true,
+  "runnable_game": false,
+  "reading_order": [
+    "handoff",
+    "method.playbook",
+    "case.recovery",
+    "case.readme"
+  ],
+  "adaptation_required": [
+    "引擎与启动链",
+    "资源路径与平台接口",
+    "精确补丁文本",
+    "场景类名、按钮与坐标",
+    "断言、日志及验收数据"
+  ],
+  "entries": {
+    "handoff": {
+      "path": "HANDOFF.md",
+      "purpose": "复制给新项目或 AI 的交接说明",
+      "kind": "instruction"
+    },
+    "method.playbook": {
+      "path": "docs/apk-local-migration-playbook.md",
+      "purpose": "通用迁移流程、路线选择、避坑、验收与任务模板",
+      "kind": "method"
+    },
+    "case.recovery": {
+      "path": "docs/rebuild-problems-and-recovery.md",
+      "purpose": "本案例失败原因、路线纠正和证据边界",
+      "kind": "case"
+    },
+    "case.readme": {
+      "path": "original-logic-probe/README.md",
+      "purpose": "本案例构建、运行与验证说明；运行需完整原项目",
+      "kind": "case"
+    },
+    "example.patch": {
+      "path": "original-logic-probe/build.py",
+      "purpose": "唯一匹配补丁与哈希记录示例",
+      "kind": "example"
+    },
+    "example.startup": {
+      "path": "original-logic-probe/run.py",
+      "purpose": "浏览器启动、征兵与部署验证示例",
+      "kind": "example"
+    },
+    "example.lifecycle": {
+      "path": "original-logic-probe/lifecycle.py",
+      "purpose": "自然结算、领奖、刷新与重开验证示例",
+      "kind": "example"
+    },
+    "example.ads": {
+      "path": "original-logic-probe/ad-reward.py",
+      "purpose": "本案例广告回调验证记录；非新项目默认方案",
+      "kind": "example"
+    },
+    "example.viewport": {
+      "path": "original-logic-probe/viewport.py",
+      "purpose": "横竖屏、窗口缩放与输入验证示例",
+      "kind": "example"
+    },
+    "case.patch-record": {
+      "path": "original-logic-probe/patches.json",
+      "purpose": "本案例精确补丁及输入输出哈希记录",
+      "kind": "evidence"
+    },
+    "case.history": {
+      "path": "docs/plans/2026-11-12-apk-rebuild-progress.md",
+      "purpose": "原型到原逻辑迁移的历史进度",
+      "kind": "history"
+    }
+  }
+}

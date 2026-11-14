@@ -1,0 +1,17 @@
+# Recruit analysis extracts
+
+## Scene nodes
+
+BattleScene.ls has goldBg/goldNum, shovelAd, deckBtn, refreshBtn/refreshBtnMask/goldNumTxt, round. It has no node named recruit. The ordinary battle action is refreshBtn (resource refresh/deal), while deckBtn opens deck UI.
+
+## Bundle HY method (~445141)
+
+```js
+HY(t,s){const{Sm:i}=t,h=s?this.mw.vu.gold:this.mw.vu.Ji,e=s?this.mw.vu.fi:this.mw.vu.gi;return h<e?(s&&it.instance().showTip("金币不足"),{success:!1,reason:"金币不足"}):(s?(this.mw.vu.gold-=e,this.mw.vu.fi+=2):(this.mw.vu.Ji-=e,this.mw.vu.gi+=2),this.cX(s),s|| (this.uX(),this.zY()),{success:!0})}
+```
+
+`refreshBtn` calls `Ln.instance().YY({type:2,Sm:true,onComplete:()=>{}})` and then `X$()`. X$ updates goldNumTxt from `mw.vu.fi`. The gold path therefore costs current `gold`, begins at fi=10, and increases fi by2 after each success; affordability is gold>=fi. Non-gold path uses Ji/gi, but its UI identity is not yet proven.
+
+## Initial state
+
+Battle-side class d constructor at ~6753: `fi=10, gi=10, mi=3, wi=3, _gold=0`. gameOver resets fi/gi to10 and _gold to0. Map config has `fe=5`; uX draws `rn.instance().WO(false)` five times before placement. Full WO distribution unknown.

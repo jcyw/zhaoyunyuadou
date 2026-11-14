@@ -1,0 +1,32 @@
+{
+  "removed": [
+    "original-local",
+    "probe",
+    "rebuild-1to1",
+    "rewrite",
+    "web-port",
+    "attack-animation-qa.png",
+    "game-core.js",
+    "game-core.test.js",
+    "game.js",
+    "index.html",
+    "layout-enemy-qa.png",
+    "map0-bundle-excerpt.txt",
+    "package.json",
+    "qa-current-mobile.png",
+    "qa-desktop.png",
+    "qa-mobile.png",
+    "styles.css",
+    "ui-test.py",
+    "videoframe_12179.png",
+    "original-logic-probe/lifecycle-failure.png",
+    "original-logic-probe/viewport-failure.png"
+  ],
+  "retained": [
+    "com.mihuan.zyyad.mi_pjb.apk",
+    "apk-analysis/",
+    "docs/",
+    "original-logic-probe/"
+  ],
+  "dependencyMove": "web-port/libs/laya.webgl_2D.js -> original-logic-probe/libs/laya.webgl_2D.js (SHA256 verified)"
+}
