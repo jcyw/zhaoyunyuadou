@@ -6,6 +6,12 @@ A migration project that runs the **original client logic** of the Android game 
 
 Engine `LayaAir 3.3.10` · Extracted assets `314` files / `15.1 MB` · Business patches `3` · Browser test scripts `5`
 
+<p align="center">
+  <img src="original-logic-probe/battle.png" alt="Wave 1 at Julu, before recruiting" width="280">
+  <img src="original-logic-probe/recruit.png" alt="After recruiting: shovels and unit cards in hand" width="280">
+  <img src="original-logic-probe/deployed.png" alt="Unit cards dragged onto the board" width="280">
+</p>
+
 ---
 
 ## Contents

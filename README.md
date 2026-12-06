@@ -6,6 +6,12 @@
 
 引擎 `LayaAir 3.3.10` · 解包资源 `314` 文件 / `15.1 MB` · 业务补丁 `3` 处 · 浏览器验证脚本 `5` 个
 
+<p align="center">
+  <img src="original-logic-probe/battle.png" alt="巨鹿第 1 波：征兵前的棋盘" width="280">
+  <img src="original-logic-probe/recruit.png" alt="征兵后，手牌出现铲子与兵字" width="280">
+  <img src="original-logic-probe/deployed.png" alt="把兵字拖上棋盘部署" width="280">
+</p>
+
 ---
 
 ## 目录
