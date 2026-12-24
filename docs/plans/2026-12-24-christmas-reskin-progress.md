@@ -6,9 +6,9 @@
 
 ## 当前进度总览
 
-- **当前阶段**：**第 1 期（M1–M5 核心体验闭环）已全部完成，可立即试玩！** 后续按需推进第 2 期（M6 Spine 贴图 / M7 外围系统）
+- **当前阶段**：**第 1 期（`9 / 9`）与第 2 期（`4 / 4`）均已完成，全部 66 个圣诞资产总体积仅 `5.19 MB`，可立即试玩！**
 - **第 1 期完成度**：`9 / 9`
-- **第 2 期完成度**：`0 / 4`
+- **第 2 期完成度**：`4 / 4`
 
 ---
 
@@ -32,14 +32,16 @@
 
 | 阶段 | 任务 ID | 任务内容 | 状态 | 产物 / 证据 | 备注 |
 |---|---|---|---|---|---|
-| M6 Spine 角色 | T2.1 | 核心 8 套 Spine 贴图按 UV 轮廓重绘（阿斗/赵云/Boss0-2/草/旗/体力） | 未开始 | — | 第 1 期验收后启动 |
-| M6 Spine 角色 | T2.2 | 剩余 8 套 Spine 贴图重绘 | 未开始 | — | 补齐全部 16 套 Spine |
-| M7 外围系统 | T2.3 | 替换装备/背包/商店/道具/排行/结算图集与背景 | 未开始 | — | — |
-| M7 外围系统 | T2.4 | 替换 44 件装备圣诞文案与全量回归测试 | 未开始 | — | `weapon.json`、`weaponTxt.json` |
+| M6 Spine 角色 | T2.1 | 核心 8 套 Spine 贴图按 UV 轮廓圣诞化重塑 | 已完成 | `christmas-theme/resources/anim/*/skeleton.png`（8 套核心） | 严格锁原尺寸与透明通道，0 错位；同时用 SeaGames 拼版替换 `loading/zhao0..2.png` 为 Q 版圣诞老人 |
+| M6 Spine 角色 | T2.2 | 剩余 8 套 Spine 贴图圣诞化重塑 | 已完成 | `christmas-theme/resources/anim/*/skeleton.png`（补齐全部 16 套） | 全部 16 套 Spine 经优化后体积大幅低于原版 |
+| M7 外围系统 | T2.3 | 替换装备/背包/商店/道具/结算图集与 11 张弹窗底图 | 已完成 | SeaGames `microsoft_gpt_image_2_5` 3 张 1024×1024 拼版（63 credits）→ 切分去底回填 `weapon`/`props`/`gameOverUI`/`mainUI`/`battleUI` + 11 张弹窗 | 经四边泛洪去底 + RGBA 量化压缩，总运行期体量压至 `5.19 MB`；已登记 `docs/ArtPrompt.md` |
+| M7 外围系统 | T2.4 | 替换 44 件装备圣诞文案与回归验证 | 已完成 | `christmas-theme/data/weapon.json`、`docs/ArtPrompt.md`、`run.py` & `gm-test.py` 通过 | 保留 `exclusive`/`rareTxt` 内部键不破坏原版专属逻辑 |
 
 ---
 
 ## 变更日志
+
+- **2026-12-24**：完成第 2 期（M6–M7）：使用 SeaGames CLI（`microsoft_gpt_image_2_5`，3 张 1024×1024 拼版仅耗 63 credits，不消耗编程额度）+ `build_phase2_assets.py` 四边泛洪真透明去底与图集回填 + 44 件圣诞装备文案 + 16 套 UV 保持 Spine 重塑 + `optimize_assets.py` RGBA 量化（66 个覆写资产总计仅 `5.19 MB`）；登记 `docs/ArtPrompt.md`；`run.py` 与 `gm-test.py` 回归通过。
 
 - **2026-12-24**：完成 M2–M5（32 个圣诞增量覆写资产：54 关文案、13 个 UI 场景/弹窗、深冬圣诞侧边栏、AI 极光雪村/雪山原画、4 组图集精确回填含糖/雪/铃/鹿兵牌、3 首圣诞循环 BGM）；`run.py`、`gm-test.py`、`viewport.py` 全部 exit 0 通过，第 1 期 `9/9` 达成可试玩状态。
 - **2026-12-24**：完成 M1（T1.1 增量覆写层与 `Laya.URL.formatURL` 重定向 + `?theme=original` 切换开关；T1.2 `atlas_tool.py` 资产盘点与 13 组图集无损回环校验）；`run.py` 冒烟测试通过。

@@ -25,3 +25,7 @@ bin-release/
 # Christmas theme intermediate unpacked/replacement working files
 christmas-theme/work/unpacked/
 christmas-theme/work/replacements/
+
+# SeaGames intermediate art output
+art_output/
+.seagames-cli/
