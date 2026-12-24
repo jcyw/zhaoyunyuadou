@@ -31,4 +31,20 @@ startup = startup.replace(old_resolution, new_resolution)
 (out/'startup.offline.js').write_text(startup, encoding='utf8')
 report['startup'] = {'sourceSHA256':hashlib.sha256(startup_source.read_bytes()).hexdigest(), 'outputSHA256':hashlib.sha256((out/'startup.offline.js').read_bytes()).hexdigest(), 'matches':1, 'old':old_resolution, 'new':new_resolution}
 (out/'patches.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
-print(json.dumps({'patches':len(patches),'sourceSHA256':report['sourceSHA256']}))
+
+theme_root = root / 'christmas-theme'
+theme_ignored_top = {'tools', 'work', 'README.md'}
+theme_files = {}
+if theme_root.exists():
+ for p in sorted(theme_root.rglob('*')):
+  if not p.is_file():
+   continue
+  rel = p.relative_to(theme_root).as_posix()
+  top = rel.split('/', 1)[0]
+  if top in theme_ignored_top or p.name.startswith('.'):
+   continue
+  theme_files[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
+manifest_obj = {'theme': 'christmas-eve-gift-defense', 'count': len(theme_files), 'files': theme_files}
+(out/'christmas-manifest.json').write_text(json.dumps(manifest_obj, ensure_ascii=False, indent=2), encoding='utf8')
+(out/'christmas-manifest.js').write_text('window.__CHRISTMAS_MANIFEST__ = ' + json.dumps(manifest_obj, ensure_ascii=False) + ';\n', encoding='utf8')
+print(json.dumps({'patches':len(patches),'sourceSHA256':report['sourceSHA256'],'themeOverrides':len(theme_files)}))

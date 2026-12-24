@@ -6,8 +6,8 @@
 
 ## 当前进度总览
 
-- **当前阶段**：第 1 期准备完成，待启动 **M1（架构与工具）**
-- **第 1 期完成度**：`0 / 9`
+- **当前阶段**：**M1（架构与工具）已完成**，下一步进入 **M2（文案与配置：T1.3 / T1.4）**
+- **第 1 期完成度**：`2 / 9`
 - **第 2 期完成度**：`0 / 4`
 
 ---
@@ -16,8 +16,8 @@
 
 | 阶段 | 任务 ID | 任务内容 | 状态 | 产物 / 证据 | 备注 |
 |---|---|---|---|---|---|
-| M1 架构与工具 | T1.1 | 搭建 `christmas-theme/` 增量覆写层与 `Laya.URL` 重定向 | 未开始 | — | 保证 `decoded/` 只读 |
-| M1 架构与工具 | T1.2 | 编写 `AutoAtlas` 拆图与精确回填工具 + 导出资产清单 | 未开始 | — | 覆盖 `battleUI`/`map`/`gameObject`/`mainUI` 等 |
+| M1 架构与工具 | T1.1 | 搭建 `christmas-theme/` 增量覆写层与 `Laya.URL` 重定向 | 已完成 | `christmas-theme/README.md`、`original-logic-probe/christmas-overlay.js`、`christmas-manifest.{json,js}`、`build.py`、`index.html` | 实测 `resources/loading/bg.png` 命中覆写并返回 200，`?theme=original` 正常回退；`run.py` 退出 0（0 error / 0 httpFailure） |
+| M1 架构与工具 | T1.2 | 编写 `AutoAtlas` 拆图与精确回填工具 + 导出资产清单 | 已完成 | `christmas-theme/tools/atlas_tool.py`、`christmas-theme/tools/asset-inventory.json` | 盘点 64 张单图、13 组图集（947 帧）、5 首音乐；13 组图集无损拆图→回填逐像素校验全部通过 |
 | M2 文案与配置 | T1.3 | 审计并替换核心文案、`data/rank.json`、场景 `.ls`/`.lh` 与四兵种字 | 未开始 | — | 需确认 `刀/弓/枪/骑` 逻辑依赖 |
 | M2 文案与配置 | T1.4 | 更新侧边栏《游戏说明》与 GM 调试台为圣诞版文案与配色 | 未开始 | — | `side-panels.js` / `side-panels.css` |
 | M3 核心视觉 | T1.5 | AI 生成并替换 Loading 页与图标资产 | 未开始 | — | `loading/*`、`icon/*` |
@@ -41,4 +41,5 @@
 
 ## 变更日志
 
+- **2026-12-24**：完成 M1（T1.1 增量覆写层与 `Laya.URL.formatURL` 重定向 + `?theme=original` 切换开关；T1.2 `atlas_tool.py` 资产盘点与 13 组图集无损回环校验）；`run.py` 冒烟测试通过。
 - **2026-12-24**：确定《平安夜护礼》分阶段换皮方案；从 `develop_Android` 切出新分支 `feat/christmas-reskin`；完成工作计划与进度表建档。
