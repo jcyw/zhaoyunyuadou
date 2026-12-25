@@ -46,5 +46,14 @@ if theme_root.exists():
   theme_files[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
 manifest_obj = {'theme': 'christmas-eve-gift-defense', 'count': len(theme_files), 'files': theme_files}
 (out/'christmas-manifest.json').write_text(json.dumps(manifest_obj, ensure_ascii=False, indent=2), encoding='utf8')
-(out/'christmas-manifest.js').write_text('window.__CHRISTMAS_MANIFEST__ = ' + json.dumps(manifest_obj, ensure_ascii=False) + ';\n', encoding='utf8')
-print(json.dumps({'patches':len(patches),'sourceSHA256':report['sourceSHA256'],'themeOverrides':len(theme_files)}))
+manifest_js = 'window.__CHRISTMAS_MANIFEST__ = ' + json.dumps(manifest_obj, ensure_ascii=False) + ';\n'
+(out/'christmas-manifest.js').write_text(manifest_js, encoding='utf8')
+manifest_ver = hashlib.sha256(manifest_js.encode('utf8')).hexdigest()[:8]
+overlay_ver = hashlib.sha256((out/'christmas-overlay.js').read_bytes()).hexdigest()[:8]
+index_path = out / 'index.html'
+index_html = index_path.read_text(encoding='utf8')
+import re
+index_html = re.sub(r'christmas-manifest\.js(\?v=[0-9a-f]+)?', f'christmas-manifest.js?v={manifest_ver}', index_html)
+index_html = re.sub(r'christmas-overlay\.js(\?v=[0-9a-f]+)?', f'christmas-overlay.js?v={overlay_ver}', index_html)
+index_path.write_text(index_html, encoding='utf8')
+print(json.dumps({'patches':len(patches),'sourceSHA256':report['sourceSHA256'],'themeOverrides':len(theme_files),'manifestVer':manifest_ver,'overlayVer':overlay_ver}))
