@@ -177,24 +177,66 @@ def render_animated_frame(
     return canvas
 
 
-def render_in_frame_box(
+def render_proportional_soldier(
     sprite: Image.Image,
-    finfo: dict,
+    box_size: int,
+    visual_px: int,
     mode: str,
     idx: int,
     total: int,
 ) -> Image.Image:
-    """严格将角色绘制在 atlas 帧的实际可见框 (sss.x, sss.y, fr.w, fr.h) 内，避免被图集裁剪切头切脚，且锚点 100% 对齐原版！"""
-    fr = finfo["frame"]
-    ss = finfo["sourceSize"]
-    sss = finfo.get("spriteSourceSize", {"x": 0, "y": 0})
-    fw, fh = fr["w"], fr["h"]
-    sx, sy = sss.get("x", 0), sss.get("y", 0)
+    """按统一视觉比例渲染 Q 版小兵：
+    - idle / static：固定占 80px 格子的 3/5（约 48px），4 个兵种体量完全统一。
+    - attack：平滑蓄力 -> 前冲挥击放大至最多 ~72px（<= 1 格 80px），绝不暴涨糊脸。
+    """
+    t = idx / max(1, total)
+    scale_x = 1.0
+    scale_y = 1.0
+    shift_x = 0.0
+    shift_y = 0.0
+    rot_deg = 0.0
+    bright = 1.0
 
-    # Render animation inside the exact (fw, fh) frame box so nothing is clipped by atlas packing
-    box_img = render_animated_frame(sprite, fw, fh, mode, idx, total, max_visual_px=None)
-    canvas = Image.new("RGBA", (ss["w"], ss["h"]), (0, 0, 0, 0))
-    canvas.paste(box_img, (sx, sy), box_img)
+    cur_visual = float(visual_px)
+    if mode == "idle":
+        wave = math.sin(2.0 * math.pi * t)
+        scale_y = 1.0 + 0.04 * wave
+        scale_x = 1.0 - 0.025 * wave
+        shift_y = -1.5 * wave
+    elif mode == "attack":
+        # Smooth scale curve from idle (48px) up to peak attack (72px = 0.9 tile) and back
+        if t < 0.28:
+            p = t / 0.28
+            rot_deg = 7.0 * p
+            shift_x = -3.0 * p
+            cur_visual = 48.0 + 6.0 * p
+        elif t < 0.62:
+            p = (t - 0.28) / 0.34
+            pulse = math.sin(p * math.pi)
+            rot_deg = 7.0 - 18.0 * math.sin(p * math.pi * 0.5)
+            shift_x = -3.0 + 8.0 * p
+            cur_visual = 54.0 + 18.0 * pulse  # peak 72px (<= 1 tile)
+            bright = 1.0 + 0.14 * pulse
+        else:
+            p = (t - 0.62) / 0.38
+            rot_deg = -11.0 * (1.0 - p)
+            shift_x = 5.0 * (1.0 - p)
+            cur_visual = 48.0 + 6.0 * (1.0 - p)
+
+    sw, sh = sprite.size
+    base_scale = cur_visual / max(sw, sh)
+    nw = max(1, int(round(sw * base_scale * scale_x)))
+    nh = max(1, int(round(sh * base_scale * scale_y)))
+    work = sprite.resize((nw, nh), Image.Resampling.LANCZOS)
+    if bright != 1.0:
+        work = ImageEnhance.Brightness(work).enhance(bright)
+    if abs(rot_deg) > 0.2:
+        work = work.rotate(rot_deg, resample=Image.Resampling.BICUBIC, expand=True)
+
+    canvas = Image.new("RGBA", (box_size, box_size), (0, 0, 0, 0))
+    px = int(round((box_size - work.width) / 2 + shift_x))
+    py = int(round((box_size - work.height) / 2 + shift_y))
+    canvas.paste(work, (px, py), work)
     return canvas
 
 
@@ -252,48 +294,96 @@ def main() -> None:
     gift_box = chars_4[1]
     yeti_monster = chars_4[2]
 
-    # 1. Replace all 4 soldiers (static + all idle & attack animation frames) in gameObject/AutoAtlas
+    # 1. Replace all 4 soldiers (static + all idle & attack animation frames) in extended gameObject/AutoAtlas
+    #    - Idle / Static: unified 48px visual size (3/5 of 80px tile) in 56x56 slot
+    #    - Attack: smoothly scales up to peak 72px (<= 1 tile) in 78x78 slot
+    #    - Non-soldier frames stay untouched in original 1001x1029 top region; soldier frames pack cleanly below.
     go_atlas = json.loads((DECODED / "resources/img/gameObject/AutoAtlas.atlas").read_text(encoding="utf8"))
-    rep_go = WORK_REP / "gameObject"
+    orig_sheet = Image.open(DECODED / "resources/img/gameObject/AutoAtlas.png").convert("RGBA")
+    orig_w, orig_h = orig_sheet.size
 
-    replaced_soldier_frames = 0
+    # Pre-replace enemy frames directly onto orig_sheet at their original coords
+    enemy_keys = ["enemy/mob_0.png", "enemy/mob_1.png", "enemy/mob_2.png", "enemy/mob_3.png", "enemy/zombie.png"]
+    for e_idx, ek in enumerate(enemy_keys):
+        if ek in go_atlas["frames"]:
+            finfo = go_atlas["frames"][ek]
+            fr = finfo["frame"]
+            yeti_var = ImageEnhance.Color(yeti_monster).enhance(1.0 + 0.12 * (e_idx % 3))
+            fitted = render_animated_frame(yeti_var, fr["w"], fr["h"], "static", 0, 1)
+            orig_sheet.paste((0, 0, 0, 0), (fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
+            orig_sheet.paste(fitted, (fr["x"], fr["y"]), fitted)
+
+    # Collect soldier frame jobs: (key, box_size, rendered_image, orig_anchor_cx, orig_anchor_cy)
+    soldier_jobs: list[tuple[str, int, Image.Image, float, float]] = []
     for s_idx in range(4):
         sprite = soldiers_4[s_idx]
-        # Static preview frame: soldier/soldier_{i}.png
+        # Measure original idle ink center for this soldier so idle & attack stay locked on the same ground shadow
+        zhan0_key = f"soldier/anim/soldier_{s_idx}/skeleton-zhan_0.png"
+        z0 = go_atlas["frames"][zhan0_key]
+        z0_cx = z0.get("spriteSourceSize", {"x": 0})["x"] + z0["frame"]["w"] / 2.0
+        z0_cy = z0.get("spriteSourceSize", {"y": 0})["y"] + z0["frame"]["h"] / 2.0
+
         static_key = f"soldier/soldier_{s_idx}.png"
         if static_key in go_atlas["frames"]:
-            dst = rep_go / static_key
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            render_in_frame_box(sprite, go_atlas["frames"][static_key], "static", 0, 1).save(dst)
-            replaced_soldier_frames += 1
+            st = go_atlas["frames"][static_key]
+            st_cx = st.get("spriteSourceSize", {"x": 0})["x"] + st["frame"]["w"] / 2.0
+            st_cy = st.get("spriteSourceSize", {"y": 0})["y"] + st["frame"]["h"] / 2.0
+            img = render_proportional_soldier(sprite, 56, 48, "static", 0, 1)
+            soldier_jobs.append((static_key, 56, img, st_cx, st_cy))
 
-        # Gather idle & attack sequences (render inside exact atlas frame box so nothing is ever clipped)
         prefix = f"soldier/anim/soldier_{s_idx}/"
         idle_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-zhan_"))
         atk_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-attack_"))
 
         for i, k in enumerate(idle_keys):
-            dst = rep_go / k
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            render_in_frame_box(sprite, go_atlas["frames"][k], "idle", i, len(idle_keys)).save(dst)
-            replaced_soldier_frames += 1
+            img = render_proportional_soldier(sprite, 56, 48, "idle", i, len(idle_keys))
+            soldier_jobs.append((k, 56, img, z0_cx, z0_cy))
 
         for i, k in enumerate(atk_keys):
-            dst = rep_go / k
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            render_in_frame_box(sprite, go_atlas["frames"][k], "attack", i, len(atk_keys)).save(dst)
-            replaced_soldier_frames += 1
+            img = render_proportional_soldier(sprite, 78, 48, "attack", i, len(atk_keys))
+            soldier_jobs.append((k, 78, img, z0_cx, z0_cy))
 
-    # 1b. Replace path enemies (enemy/mob_0..3.png & enemy/zombie.png) with cute Yeti snow monsters
-    enemy_keys = ["enemy/mob_0.png", "enemy/mob_1.png", "enemy/mob_2.png", "enemy/mob_3.png", "enemy/zombie.png"]
-    replaced_enemy_frames = 0
-    for e_idx, ek in enumerate(enemy_keys):
-        if ek in go_atlas["frames"]:
-            dst = rep_go / ek
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            yeti_var = ImageEnhance.Color(yeti_monster).enhance(1.0 + 0.12 * (e_idx % 3))
-            render_in_frame_box(yeti_var, go_atlas["frames"][ek], "static", 0, 1).save(dst)
-            replaced_enemy_frames += 1
+    # Lay out soldier_jobs cleanly below orig_h in rows (padding 2px)
+    cur_x = 2
+    cur_y = orig_h + 2
+    row_h = 0
+    placements: list[tuple[str, int, int, int, Image.Image, float, float]] = []
+    for k, box, img, cx, cy in soldier_jobs:
+        if cur_x + box + 2 > orig_w:
+            cur_x = 2
+            cur_y += row_h + 2
+            row_h = 0
+        placements.append((k, cur_x, cur_y, box, img, cx, cy))
+        cur_x += box + 2
+        row_h = max(row_h, box)
+
+    new_h = cur_y + row_h + 2
+    ext_sheet = Image.new("RGBA", (orig_w, new_h), (0, 0, 0, 0))
+    ext_sheet.paste(orig_sheet, (0, 0))
+
+    for k, px, py, box, img, cx, cy in placements:
+        ext_sheet.paste(img, (px, py), img)
+        finfo = go_atlas["frames"][k]
+        old_ss = finfo["sourceSize"]
+        # Symmetrically expand sourceSize only if smaller than box so center anchor stays identical
+        new_sw = max(old_ss["w"], box)
+        new_sh = max(old_ss["h"], box)
+        dx = (new_sw - old_ss["w"]) / 2.0
+        dy = (new_sh - old_ss["h"]) / 2.0
+        sss_x = int(round(cx + dx - box / 2.0))
+        sss_y = int(round(cy + dy - box / 2.0))
+        sss_x = max(0, min(new_sw - box, sss_x))
+        sss_y = max(0, min(new_sh - box, sss_y))
+        finfo["frame"] = {"idx": 0, "x": px, "y": py, "w": box, "h": box}
+        finfo["sourceSize"] = {"w": new_sw, "h": new_sh}
+        finfo["spriteSourceSize"] = {"x": sss_x, "y": sss_y}
+
+    replaced_soldier_frames = len(placements)
+    go_png_dst = THEME / "resources/img/gameObject/AutoAtlas.png"
+    go_atlas_dst = THEME / "resources/img/gameObject/AutoAtlas.atlas"
+    go_png_dst.parent.mkdir(parents=True, exist_ok=True)
+    ext_sheet.save(go_png_dst, format="PNG")
+    go_atlas_dst.write_text(json.dumps(go_atlas, ensure_ascii=False), encoding="utf8")
 
     # 2. Replace aDou Spine (主营“斗” -> 发光红金大礼盒，抵消 dou 骨骼 +88.38° 旋转并居中对齐 3 颗红心正下方)
     adou_src = DECODED / "resources/anim/aDou/skeleton.png"
@@ -346,12 +436,8 @@ def main() -> None:
             ss = battle_atlas["frames"][dk]["sourceSize"]
             Image.new("RGBA", (ss["w"], ss["h"]), (0, 0, 0, 0)).save(rep_battle / dk)
 
-    # 5. Pack updated atlases
-    for atlas_rel in [
-        "resources/img/gameObject/AutoAtlas.atlas",
-        "resources/img/battleUI/AutoAtlas.atlas",
-    ]:
-        subprocess.run([sys.executable, str(THEME / "tools" / "atlas_tool.py"), "pack", atlas_rel], check=True)
+    # 5. Pack battleUI atlas (gameObject extended atlas & png were already written directly above)
+    subprocess.run([sys.executable, str(THEME / "tools" / "atlas_tool.py"), "pack", "resources/img/battleUI/AutoAtlas.atlas"], check=True)
 
     print(json.dumps({
         "phase3Complete": True,
