@@ -16,6 +16,9 @@ from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import soldier_anim  # noqa: E402  4 兵种编舞渲染器（160×160 画布，脚底锚定，运行时 scaleX 翻转）
+
 ROOT = Path(__file__).resolve().parents[2]
 DECODED = ROOT / "apk-analysis" / "decoded"
 THEME = ROOT / "christmas-theme"
@@ -388,75 +391,59 @@ def main() -> None:
             orig_sheet.paste(glyph, (fr["x"], fr["y"]), glyph)
             replaced_part_frames += 1
 
-    # Collect soldier frame jobs: (key, box_size, rendered_image, orig_anchor_cx, orig_anchor_cy)
-    soldier_jobs: list[tuple[str, int, Image.Image, float, float]] = []
+    # Collect soldier frame jobs: (key, image, is_anim_canvas)
+    #  - anim frames: rendered on soldier_anim.CANVAS (160×160) whose (40,40) == grid cell (0,0);
+    #    gm-bridge.js forces the 4 FrameSkeleton offsets to (-40,-40) so canvas maps 1:1 onto the cell.
+    #  - static card frames: plain 80×80.
+    # All characters face RIGHT in source; runtime flips scaleX toward the target.
+    soldier_jobs: list[tuple[str, Image.Image, bool]] = []
     for s_idx in range(4):
         sprite = soldiers_4[s_idx]
-        # Measure original idle ink center for this soldier so idle & attack stay locked on the same ground shadow
-        zhan0_key = f"soldier/anim/soldier_{s_idx}/skeleton-zhan_0.png"
-        z0 = go_atlas["frames"][zhan0_key]
-        z0_cx = z0.get("spriteSourceSize", {"x": 0})["x"] + z0["frame"]["w"] / 2.0
-        z0_cy = z0.get("spriteSourceSize", {"y": 0})["y"] + z0["frame"]["h"] / 2.0
+        if s_idx == 0:
+            sprite = sprite.transpose(Image.Transpose.FLIP_LEFT_RIGHT)  # 姜饼原图拐杖在左手，镜像为统一朝右
+        body = soldier_anim.fit_body(sprite, s_idx)
 
         static_key = f"soldier/soldier_{s_idx}.png"
         if static_key in go_atlas["frames"]:
-            st = go_atlas["frames"][static_key]
-            st_cx = st.get("spriteSourceSize", {"x": 0})["x"] + st["frame"]["w"] / 2.0
-            st_cy = st.get("spriteSourceSize", {"y": 0})["y"] + st["frame"]["h"] / 2.0
-            img = render_proportional_soldier(sprite, 56, 48, "static", 0, 1)
-            soldier_jobs.append((static_key, 56, img, st_cx, st_cy))
+            soldier_jobs.append((static_key, soldier_anim.render_static_card(sprite), False))
 
         prefix = f"soldier/anim/soldier_{s_idx}/"
-        idle_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-zhan_"))
-        atk_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-attack_"))
+        for act, label in (("zhan", "skeleton-zhan_"), ("attack", "skeleton-attack_")):
+            keys = sorted(
+                (k for k in go_atlas["frames"] if k.startswith(prefix + label)),
+                key=lambda k: int(k.rsplit("_", 1)[1].split(".")[0]),
+            )
+            expected = soldier_anim.CLIPS[s_idx][act]
+            if len(keys) != expected:
+                raise RuntimeError(f"soldier_{s_idx} {act}: expected {expected} frames, atlas has {len(keys)}")
+            for i, k in enumerate(keys):
+                soldier_jobs.append((k, soldier_anim.render_frame(body, s_idx, act, i, len(keys)), True))
 
-        for i, k in enumerate(idle_keys):
-            img = render_proportional_soldier(sprite, 56, 48, "idle", i, len(idle_keys))
-            soldier_jobs.append((k, 56, img, z0_cx, z0_cy))
-
-        for i, k in enumerate(atk_keys):
-            img = render_proportional_soldier(sprite, 78, 48, "attack", i, len(atk_keys))
-            soldier_jobs.append((k, 78, img, z0_cx, z0_cy))
-
-    # Lay out soldier_jobs cleanly below orig_h in rows (padding 2px)
-    cur_x = 2
-    cur_y = orig_h + 2
-    row_h = 0
-    placements: list[tuple[str, int, int, int, Image.Image, float, float]] = []
-    for k, box, img, cx, cy in soldier_jobs:
-        if cur_x + box + 2 > orig_w:
-            cur_x = 2
-            cur_y += row_h + 2
-            row_h = 0
-        placements.append((k, cur_x, cur_y, box, img, cx, cy))
-        cur_x += box + 2
-        row_h = max(row_h, box)
+    # Trim every frame to its alpha bbox and shelf-pack below the original sheet
+    packed: list[tuple[str, Image.Image, tuple[int, int], tuple[int, int]]] = []  # key, trimmed, (ssx,ssy), sourceSize
+    for k, img, _is_anim in soldier_jobs:
+        bb = img.getbbox() or (0, 0, 1, 1)
+        packed.append((k, img.crop(bb), (bb[0], bb[1]), img.size))
+    packed.sort(key=lambda e: -e[1].height)
+    cur_x, cur_y, row_h = 2, orig_h + 2, 0
+    placements: list[tuple[str, int, int, Image.Image, tuple[int, int], tuple[int, int]]] = []
+    for k, im, ss_xy, src in packed:
+        if cur_x + im.width + 2 > orig_w:
+            cur_x, cur_y, row_h = 2, cur_y + row_h + 2, 0
+        placements.append((k, cur_x, cur_y, im, ss_xy, src))
+        cur_x += im.width + 2
+        row_h = max(row_h, im.height)
 
     new_h = cur_y + row_h + 2
     ext_sheet = Image.new("RGBA", (orig_w, new_h), (0, 0, 0, 0))
     ext_sheet.paste(orig_sheet, (0, 0))
 
-    for k, px, py, box, img, cx, cy in placements:
-        ext_sheet.paste(img, (px, py), img)
+    for k, px, py, im, (ssx, ssy), (sw, sh) in placements:
+        ext_sheet.paste(im, (px, py), im)
         finfo = go_atlas["frames"][k]
-        old_ss = finfo["sourceSize"]
-        # Symmetrically expand sourceSize only if smaller than box so center anchor stays identical
-        new_sw = max(old_ss["w"], box)
-        new_sh = max(old_ss["h"], box)
-        dx = (new_sw - old_ss["w"]) / 2.0
-        dy = (new_sh - old_ss["h"]) / 2.0
-        # Keep soldier_2 anchored near left (original 41x68 sits beside pike.png), avoiding rightward drift when expanded
-        if "soldier_2" in k:
-            sss_x = 0
-            sss_y = int(round(cy + dy - box / 2.0))
-        else:
-            sss_x = int(round(cx + dx - box / 2.0))
-            sss_y = int(round(cy + dy - box / 2.0))
-        sss_x = max(0, min(new_sw - box, sss_x))
-        sss_y = max(0, min(new_sh - box, sss_y))
-        finfo["frame"] = {"idx": 0, "x": px, "y": py, "w": box, "h": box}
-        finfo["sourceSize"] = {"w": new_sw, "h": new_sh}
-        finfo["spriteSourceSize"] = {"x": sss_x, "y": sss_y}
+        finfo["frame"] = {"idx": 0, "x": px, "y": py, "w": im.width, "h": im.height}
+        finfo["sourceSize"] = {"w": sw, "h": sh}
+        finfo["spriteSourceSize"] = {"x": ssx, "y": ssy}
 
     replaced_soldier_frames = len(placements)
     go_png_dst = THEME / "resources/img/gameObject/AutoAtlas.png"
