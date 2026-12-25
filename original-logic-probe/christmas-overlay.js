@@ -102,8 +102,8 @@
     if (typeof val !== 'string' || !val) return val;
     if (EXACT_UNIT_MAP[val]) return EXACT_UNIT_MAP[val];
     let out = val;
-    // Handle unit info headers like "刀 (Lv.1)"
-    if (/^[刀弓枪骑](\s*\(Lv\.\d+\))$/.test(out)) {
+    // Handle unit info headers like "刀 (Lv.1)" or "弓Lv.2(单体)"
+    if (/^[刀弓枪骑](Lv\.\d+|\s*\(Lv\.\d+\))/.test(out)) {
       return EXACT_UNIT_MAP[out[0]] + out.slice(1);
     }
     for (let i = 0; i < PHRASE_MAP.length; i++) {

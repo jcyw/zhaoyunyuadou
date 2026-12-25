@@ -15,3 +15,37 @@ window.localGM = {
   restoreReset(){const data=localStorage.getItem('localGM.resetBackup');if(!data)throw Error('没有清档备份');JSON.parse(data);localStorage.setItem('playerData',data);location.reload();},
   restore(){const data=localStorage.getItem('localGM.backup');if(!data)throw Error('没有GM操作前备份');JSON.parse(data);localStorage.setItem('playerData',data);location.reload();}
 };
+(function(){
+  if (typeof Hs === 'undefined' || !Hs.prototype) return;
+  if (new URLSearchParams(location.search).get('theme') === 'original') return;
+  function faceTarget(unit) {
+    if (!unit || !unit.bk || !unit.Jc || !unit.Jx || !unit.Jx.length) return;
+    let best = unit.Jx[0];
+    if (!best) return;
+    const ux = unit.Jc.x + (unit.Jc.width || 80) / 2;
+    const uy = unit.Jc.y + (unit.Jc.height || 80) / 2;
+    let bestD = Infinity;
+    for (let i = 0; i < unit.Jx.length; i++) {
+      const e = unit.Jx[i];
+      if (!e) continue;
+      const dx = (e.x || 0) + 40 - ux;
+      const dy = (e.y || 0) + 40 - uy;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    const tx = (best.x || 0) + 40;
+    if (Math.abs(tx - ux) < 4) return;
+    const mag = Math.abs(unit.bk.scaleX) || 1;
+    unit.bk.scaleX = tx < ux ? -mag : mag;
+  }
+  const origHk = Hs.prototype.Hk;
+  Hs.prototype.Hk = function () {
+    faceTarget(this);
+    return origHk.apply(this, arguments);
+  };
+  const origUpdate = Hs.prototype.update;
+  Hs.prototype.update = function () {
+    faceTarget(this);
+    return origUpdate.apply(this, arguments);
+  };
+})();

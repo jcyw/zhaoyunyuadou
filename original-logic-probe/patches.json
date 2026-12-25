@@ -20,8 +20,8 @@
       "new": "this.plat=new j,this.plat.init()"
     }
   ],
-  "gmBridgeSHA256": "0dddefea5b867cc4ab0380055b179cd82960fc17297ae04261d8c30ec6a2e112",
-  "outputSHA256": "2a2990e075cd7eb0afadd54ca47d8792244cda7fe51add7b587bd9c83acf7e69",
+  "gmBridgeSHA256": "e9b202a8b6baa72a2fab3c1ddbbca0b245ae4cfeae4cbbf8a113406de525f8d1",
+  "outputSHA256": "1d6a3249b00de17cb25be87790026206b84bac53ddbad929b7b07f751d72363e",
   "startup": {
     "sourceSHA256": "4417599fd450b3db2958a7b47c48128796a43b5abbbae9c69003d7c0be5a0b41",
     "outputSHA256": "3eadf8a70643754cf61eab7ce7cdd9639db055652bf9d8b322aaa13375204a63",
