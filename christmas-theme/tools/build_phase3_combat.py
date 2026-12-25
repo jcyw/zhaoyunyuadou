@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""《平安夜护礼》第 3 期：战斗核心主体全面圣诞化
+1. 切分并真透明抠图 art_output/sheet_soldiers_4.png -> 替换 gameObject/AutoAtlas 中 4 兵种全部站立/攻击序列帧与静态帧。
+2. 按 aDou/skeleton.atlas 精确 UV 槽位将主营“斗”替换为发光红金圣诞大礼盒（清除旧帽）。
+3. 按 thief/skeleton.atlas 精确 UV 槽位将路径敌人“贼”替换为呆萌捣蛋雪怪（清除零散笔画）。
+4. 替换 battleUI/AutoAtlas 中左下角“营”字牌库按钮为圣诞礼盒屋图标。
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import sys
+from collections import deque
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageEnhance
+
+ROOT = Path(__file__).resolve().parents[2]
+DECODED = ROOT / "apk-analysis" / "decoded"
+THEME = ROOT / "christmas-theme"
+ART_OUT = ROOT / "art_output"
+WORK_REP = THEME / "work" / "replacements"
+
+
+def remove_outer_bg(cell: Image.Image) -> Image.Image:
+    im = cell.convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    visited = bytearray(w * h)
+    q = deque()
+
+    def is_bg(r: int, g: int, b: int, a: int) -> bool:
+        if a < 20:
+            return True
+        mx, mn = max(r, g, b), min(r, g, b)
+        return (mx - mn) <= 22 and mn >= 182
+
+    for x in range(w):
+        for y in (0, h - 1):
+            idx = y * w + x
+            if not visited[idx] and is_bg(*px[x, y]):
+                visited[idx] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            idx = y * w + x
+            if not visited[idx] and is_bg(*px[x, y]):
+                visited[idx] = 1
+                q.append((x, y))
+
+    while q:
+        x, y = q.popleft()
+        px[x, y] = (0, 0, 0, 0)
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not visited[nidx] and is_bg(*px[nx, ny]):
+                    visited[nidx] = 1
+                    q.append((nx, ny))
+    return im
+
+
+def keep_main_subject(im: Image.Image) -> Image.Image:
+    """剔除离主体较远的微小杂点（如脚边小草屑），保留主体人物。"""
+    w, h = im.size
+    px = im.load()
+    visited = bytearray(w * h)
+    comps: list[list[tuple[int, int]]] = []
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if not visited[idx] and px[x, y][3] > 20:
+                comp = []
+                q = deque([(x, y)])
+                visited[idx] = 1
+                while q:
+                    cx, cy = q.popleft()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < w and 0 <= ny < h:
+                            nidx = ny * w + nx
+                            if not visited[nidx] and px[nx, ny][3] > 20:
+                                visited[nidx] = 1
+                                q.append((nx, ny))
+                comps.append(comp)
+    if len(comps) <= 1:
+        return im
+    max_len = max(len(c) for c in comps)
+    # Remove tiny disconnected debris (< 4% of main component)
+    for c in comps:
+        if len(c) < max_len * 0.04:
+            for cx, cy in c:
+                px[cx, cy] = (0, 0, 0, 0)
+    bbox = im.getbbox()
+    return im.crop(bbox) if bbox else im
+
+
+def slice_grid(sheet_path: Path, cols: int, rows: int) -> list[Image.Image]:
+    im = Image.open(sheet_path).convert("RGBA")
+    w, h = im.size
+    cw, ch = w // cols, h // rows
+    out = []
+    for r in range(rows):
+        for c in range(cols):
+            cell = im.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch))
+            cell = remove_outer_bg(cell)
+            cell = keep_main_subject(cell)
+            bbox = cell.getbbox()
+            if bbox:
+                cell = cell.crop(bbox)
+            out.append(cell)
+    return out
+
+
+def render_animated_frame(
+    sprite: Image.Image,
+    target_w: int,
+    target_h: int,
+    mode: str,
+    idx: int,
+    total: int,
+    max_visual_px: int | None = None,
+) -> Image.Image:
+    """将单个 Q 版角色渲染为带柔和待机呼吸或攻击前冲挥击的序列帧。"""
+    t = idx / max(1, total)
+    scale_x = 1.0
+    scale_y = 1.0
+    shift_x = 0.0
+    shift_y = 0.0
+    rot_deg = 0.0
+    bright = 1.0
+
+    ref_size = min(target_w, target_h) if max_visual_px is None else min(target_w, target_h, max_visual_px)
+
+    if mode == "idle":
+        # Gentle breathing bounce
+        wave = math.sin(2.0 * math.pi * t)
+        scale_y = 1.0 + 0.035 * wave
+        scale_x = 1.0 - 0.02 * wave
+        shift_y = -0.025 * ref_size * wave
+    elif mode == "attack":
+        # Wind-up (0..0.3) -> Strike forward (0.3..0.6) -> Recover (0.6..1.0)
+        if t < 0.3:
+            p = t / 0.3
+            rot_deg = 8.0 * p
+            shift_x = -0.08 * ref_size * p
+            scale_x = 1.0 - 0.04 * p
+        elif t < 0.6:
+            p = (t - 0.3) / 0.3
+            rot_deg = 8.0 - 20.0 * math.sin(p * math.pi * 0.5)
+            shift_x = (-0.08 + 0.18 * p) * ref_size
+            scale_x = 1.0 + 0.06 * math.sin(p * math.pi)
+            bright = 1.0 + 0.14 * math.sin(p * math.pi)
+        else:
+            p = (t - 0.6) / 0.4
+            rot_deg = -12.0 * (1.0 - p)
+            shift_x = 0.10 * ref_size * (1.0 - p)
+
+    # Fit sprite cleanly inside ref_size so large attack canvases (e.g. 263x294) don't crop the unit inside 80x80 tiles
+    aw = max(1, int(round(ref_size * 0.88)))
+    ah = max(1, int(round(ref_size * 0.88)))
+    sw, sh = sprite.size
+    base_scale = min(aw / sw, ah / sh)
+    nw = max(1, int(round(sw * base_scale * scale_x)))
+    nh = max(1, int(round(sh * base_scale * scale_y)))
+    work = sprite.resize((nw, nh), Image.Resampling.LANCZOS)
+    if bright != 1.0:
+        work = ImageEnhance.Brightness(work).enhance(bright)
+    if abs(rot_deg) > 0.2:
+        work = work.rotate(rot_deg, resample=Image.Resampling.BICUBIC, expand=True)
+
+    canvas = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
+    px = int(round((target_w - work.width) / 2 + shift_x))
+    py = int(round((target_h - work.height) / 2 + shift_y))
+    canvas.paste(work, (px, py), work)
+    return canvas
+
+
+def paste_into_spine_region(
+    sheet: Image.Image,
+    sprite: Image.Image,
+    xy: tuple[int, int],
+    size: tuple[int, int],
+    rotate: bool,
+) -> None:
+    """按 Spine atlas 区域规范（含 rotate: true 时 90° 逆时针旋转）精确写入贴图。"""
+    x, y = xy
+    w, h = size
+    # Clear slot first
+    if rotate:
+        # On texture, rotated region occupies (h wide, w tall)
+        sheet.paste((0, 0, 0, 0), (x, y, x + h, y + w))
+        fitted = render_animated_frame(sprite, w, h, "static", 0, 1)
+        rotated = fitted.rotate(90, expand=True)
+        sheet.paste(rotated, (x, y), rotated)
+    else:
+        sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+        fitted = render_animated_frame(sprite, w, h, "static", 0, 1)
+        sheet.paste(fitted, (x, y), fitted)
+
+
+def clear_spine_region(sheet: Image.Image, xy: tuple[int, int], size: tuple[int, int], rotate: bool) -> None:
+    x, y = xy
+    w, h = size
+    if rotate:
+        sheet.paste((0, 0, 0, 0), (x, y, x + h, y + w))
+    else:
+        sheet.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+
+
+def draw_christmas_deck_house(size: tuple[int, int], gift_sprite: Image.Image) -> Image.Image:
+    w, h = size
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    # Cozy snowy red-roof workshop cottage
+    draw.rounded_rectangle((w * 0.14, h * 0.36, w * 0.86, h * 0.94), radius=8, fill=(176, 36, 42, 255), outline=(74, 24, 20, 255), width=3)
+    # Snow-topped triangular roof
+    draw.polygon([(w * 0.5, h * 0.05), (w * 0.04, h * 0.44), (w * 0.96, h * 0.44)], fill=(246, 251, 255, 255), outline=(64, 34, 24, 255))
+    # Mini gift icon in center
+    gw, gh = int(w * 0.46), int(h * 0.46)
+    g = gift_sprite.resize((gw, gh), Image.Resampling.LANCZOS)
+    im.paste(g, ((w - gw) // 2, int(h * 0.44)), g)
+    return im
+
+
+def main() -> None:
+    soldiers_4 = slice_grid(ART_OUT / "sheet_soldiers_4.png", 2, 2)
+    # 0: gingerbread knight (刀), 1: snow elf archer (弓), 2: nutcracker lancer (枪), 3: reindeer rider (骑)
+    chars_4 = slice_grid(ART_OUT / "sheet_christmas_chars.png", 2, 2)
+    gift_box = chars_4[1]
+    yeti_monster = chars_4[2]
+
+    # 1. Replace all 4 soldiers (static + all idle & attack animation frames) in gameObject/AutoAtlas
+    go_atlas = json.loads((DECODED / "resources/img/gameObject/AutoAtlas.atlas").read_text(encoding="utf8"))
+    rep_go = WORK_REP / "gameObject"
+
+    replaced_soldier_frames = 0
+    for s_idx in range(4):
+        sprite = soldiers_4[s_idx]
+        # Static preview frame: soldier/soldier_{i}.png
+        static_key = f"soldier/soldier_{s_idx}.png"
+        if static_key in go_atlas["frames"]:
+            ss = go_atlas["frames"][static_key]["sourceSize"]
+            dst = rep_go / static_key
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            render_animated_frame(sprite, ss["w"], ss["h"], "static", 0, 1, max_visual_px=76).save(dst)
+            replaced_soldier_frames += 1
+
+        # Gather idle & attack sequences (keep visual character compact ~74px so it fits cleanly inside 80x80 tiles)
+        prefix = f"soldier/anim/soldier_{s_idx}/"
+        idle_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-zhan_"))
+        atk_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-attack_"))
+
+        for i, k in enumerate(idle_keys):
+            ss = go_atlas["frames"][k]["sourceSize"]
+            dst = rep_go / k
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            render_animated_frame(sprite, ss["w"], ss["h"], "idle", i, len(idle_keys), max_visual_px=74).save(dst)
+            replaced_soldier_frames += 1
+
+        for i, k in enumerate(atk_keys):
+            ss = go_atlas["frames"][k]["sourceSize"]
+            dst = rep_go / k
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            render_animated_frame(sprite, ss["w"], ss["h"], "attack", i, len(atk_keys), max_visual_px=74).save(dst)
+            replaced_soldier_frames += 1
+
+    # 1b. Replace path enemies (enemy/mob_0..3.png & enemy/zombie.png) with cute Yeti snow monsters
+    enemy_keys = ["enemy/mob_0.png", "enemy/mob_1.png", "enemy/mob_2.png", "enemy/mob_3.png", "enemy/zombie.png"]
+    replaced_enemy_frames = 0
+    for e_idx, ek in enumerate(enemy_keys):
+        if ek in go_atlas["frames"]:
+            ss = go_atlas["frames"][ek]["sourceSize"]
+            dst = rep_go / ek
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            yeti_var = ImageEnhance.Color(yeti_monster).enhance(1.0 + 0.12 * (e_idx % 3))
+            render_animated_frame(yeti_var, ss["w"], ss["h"], "static", 0, 1).save(dst)
+            replaced_enemy_frames += 1
+
+    # 2. Replace aDou Spine (主营“斗” -> 发光红金大礼盒，并将十字形 mesh 改为标准矩形 region 防止变形)
+    adou_src = DECODED / "resources/anim/aDou/skeleton.png"
+    adou_im = Image.open(adou_src).convert("RGBA")
+    paste_into_spine_region(adou_im, gift_box, xy=(1, 12), size=(48, 64), rotate=True)
+    # Clear old emperor hat parts so gift box ribbon star stays clean
+    clear_spine_region(adou_im, xy=(104, 43), size=(36, 18), rotate=False)
+    clear_spine_region(adou_im, xy=(104, 23), size=(18, 24), rotate=True)
+    clear_spine_region(adou_im, xy=(201, 57), size=(13, 16), rotate=False)
+    adou_dst = THEME / "resources/anim/aDou/skeleton.png"
+    adou_dst.parent.mkdir(parents=True, exist_ok=True)
+    adou_im.save(adou_dst, format="PNG", optimize=True, compress_level=9)
+
+    adou_json = json.loads((DECODED / "resources/anim/aDou/skeleton.json").read_text(encoding="utf8"))
+    if "skins" in adou_json and "default" in adou_json["skins"] and "dou" in adou_json["skins"]["default"]:
+        adou_json["skins"]["default"]["dou"]["dou"] = {"x": 0, "y": 30, "width": 56, "height": 64}
+    for anim_data in adou_json.get("animations", {}).values():
+        deform = anim_data.get("deform", {})
+        if "default" in deform and "dou" in deform["default"]:
+            del deform["default"]["dou"]
+    (THEME / "resources/anim/aDou/skeleton.json").write_text(json.dumps(adou_json, ensure_ascii=False), encoding="utf8")
+    # Copy companion skeleton.atlas into same override folder so Laya Spine loader resolves it without 404
+    (THEME / "resources/anim/aDou/skeleton.atlas").write_text(
+        (DECODED / "resources/anim/aDou/skeleton.atlas").read_text(encoding="utf8"), encoding="utf8"
+    )
+
+    # 3. Replace thief Spine (备用敌兵 Spine -> 呆萌捣蛋雪怪)
+    thief_im = Image.new("RGBA", (256, 64), (0, 0, 0, 0))
+    paste_into_spine_region(thief_im, yeti_monster, xy=(1, 4), size=(47, 67), rotate=True)
+    paste_into_spine_region(thief_im, yeti_monster, xy=(134, 13), size=(38, 53), rotate=True)
+    thief_dst = THEME / "resources/anim/thief/skeleton.png"
+    thief_dst.parent.mkdir(parents=True, exist_ok=True)
+    thief_im.save(thief_dst, format="PNG", optimize=True, compress_level=9)
+
+    # 4. Replace bottom-left deck house ("营") in battleUI/AutoAtlas (only draw deckBtn0 so roofs don't double-stack)
+    battle_atlas = json.loads((DECODED / "resources/img/battleUI/AutoAtlas.atlas").read_text(encoding="utf8"))
+    rep_battle = WORK_REP / "battleUI"
+    if "deckBtn0.png" in battle_atlas["frames"]:
+        ss = battle_atlas["frames"]["deckBtn0.png"]["sourceSize"]
+        draw_christmas_deck_house((ss["w"], ss["h"]), gift_box).save(rep_battle / "deckBtn0.png")
+    for dk in ["deckBtn1.png", "deckBtn2.png", "ying.png"]:
+        if dk in battle_atlas["frames"]:
+            ss = battle_atlas["frames"][dk]["sourceSize"]
+            Image.new("RGBA", (ss["w"], ss["h"]), (0, 0, 0, 0)).save(rep_battle / dk)
+
+    # 5. Pack updated atlases
+    for atlas_rel in [
+        "resources/img/gameObject/AutoAtlas.atlas",
+        "resources/img/battleUI/AutoAtlas.atlas",
+    ]:
+        subprocess.run([sys.executable, str(THEME / "tools" / "atlas_tool.py"), "pack", atlas_rel], check=True)
+
+    print(json.dumps({
+        "phase3Complete": True,
+        "replacedSoldierFrames": replaced_soldier_frames,
+        "replacedSpines": ["aDou (gift box)", "thief (yeti monster)"],
+        "replacedDeckHouse": True,
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

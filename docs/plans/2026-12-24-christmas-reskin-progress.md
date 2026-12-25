@@ -41,6 +41,7 @@
 
 ## 变更日志
 
+- **2026-12-25**：完成第 3 期（战斗核心主体全换皮）：使用 SeaGames `volces_seedream_5_pro`（14 credits，累计 77 credits）生成 4 个 Q 版圣诞小兵拼版，替换 `gameObject/AutoAtlas` 全部 121 帧小兵站立/攻击序列帧；按 Spine UV 槽位将主营 `aDou` 换为发光红金大礼盒、路径敌人 `thief` 换为呆萌捣蛋雪怪；左下角牌库“营”换为圣诞礼盒屋；更新 `docs/ArtPrompt.md` 积分统计表。
 - **2026-12-24**：完成第 2 期（M6–M7）：使用 SeaGames CLI（`microsoft_gpt_image_2_5`，3 张 1024×1024 拼版仅耗 63 credits，不消耗编程额度）+ `build_phase2_assets.py` 四边泛洪真透明去底与图集回填 + 44 件圣诞装备文案 + 16 套 UV 保持 Spine 重塑 + `optimize_assets.py` RGBA 量化（66 个覆写资产总计仅 `5.19 MB`）；登记 `docs/ArtPrompt.md`；`run.py` 与 `gm-test.py` 回归通过。
 
 - **2026-12-24**：完成 M2–M5（32 个圣诞增量覆写资产：54 关文案、13 个 UI 场景/弹窗、深冬圣诞侧边栏、AI 极光雪村/雪山原画、4 组图集精确回填含糖/雪/铃/鹿兵牌、3 首圣诞循环 BGM）；`run.py`、`gm-test.py`、`viewport.py` 全部 exit 0 通过，第 1 期 `9/9` 达成可试玩状态。
