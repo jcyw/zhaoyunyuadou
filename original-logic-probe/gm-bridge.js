@@ -13,32 +13,101 @@ window.localGM = {
   removeProp(id){const slots=this.info().slots;for(const group of ['active','passive'])for(const p of slots[group])if(id===null||p.type===id){p.type=null;p.level=1;}this.slots(slots.active,slots.passive);},
   reset(){const data=localStorage.getItem('playerData');if(data)localStorage.setItem('localGM.resetBackup',data);localStorage.removeItem('playerData');location.reload();},
   restoreReset(){const data=localStorage.getItem('localGM.resetBackup');if(!data)throw Error('没有清档备份');JSON.parse(data);localStorage.setItem('playerData',data);location.reload();},
-  restore(){const data=localStorage.getItem('localGM.backup');if(!data)throw Error('没有GM操作前备份');JSON.parse(data);localStorage.setItem('playerData',data);location.reload();}
+  restore(){const data=localStorage.getItem('localGM.backup');if(!data)throw Error('没有GM操作前备份');JSON.parse(data);localStorage.setItem('playerData',data);location.reload();},
+  // 美术调试用：取出与战斗内完全相同的序列帧单位（knife/bow/pike/cavalry），供预览脚本逐帧截图
+  unitAnim(id){return fs.instance().lL(id);}
 };
 (function(){
   if (typeof Hs === 'undefined' || !Hs.prototype) return;
   if (new URLSearchParams(location.search).get('theme') === 'original') return;
-  function faceSpawnEntrance(unit) {
-    if (!unit || !unit.bk || !unit.Jc) return;
-    // Lower half (player side, Sm===0 or y > 550): enemy spawns from bottom-left -> face LEFT (-1)
-    // Upper half (opponent side, Sm===1 or y <= 550): enemy spawns from top-right -> face RIGHT (+1)
-    const faceLeft = (unit.Sm === 0) || (unit.Sm == null && (unit.Jc.y || 0) > 550);
-    const mag = Math.abs(unit.bk.scaleX) || 1;
-    unit.bk.scaleX = faceLeft ? -mag : mag;
+  function isWantLeft(unit) {
+    // Sm === true: player side (lower half & bench), monster entrance is bottom-left -> face LEFT
+    // Sm === false: opponent side (upper half), monster entrance is top-right -> face RIGHT
+    return typeof unit.Sm === 'boolean'
+      ? unit.Sm
+      : (unit.Sm === 0 || (unit.Sm == null && ((unit.Jc && unit.Jc.y) || 0) > 550));
   }
-  const origYk = Hs.prototype.Yk;
-  if (origYk) {
-    Hs.prototype.Yk = function () {
-      const r = origYk.apply(this, arguments);
-      faceSpawnEntrance(this);
+  function centerPikeFrame(bk) {
+    if (!bk || bk.animId !== 'pike' || !bk.frameImg) return;
+    const sw = (bk.frameImg.texture && bk.frameImg.texture.sourceWidth) || 56;
+    bk.frameImg.x = Math.round((80 - sw) / 2);
+  }
+  if (typeof ys !== 'undefined' && ys.prototype && typeof ys.prototype.setFrame === 'function') {
+    const origSetFrame = ys.prototype.setFrame;
+    ys.prototype.setFrame = function () {
+      const r = origSetFrame.apply(this, arguments);
+      if (this.animId === 'pike') centerPikeFrame(this);
       return r;
     };
   }
-  const origHk = Hs.prototype.Hk;
-  if (origHk) {
-    Hs.prototype.Hk = function () {
+  function faceSpawnEntrance(unit) {
+    if (!unit || !unit.bk || !unit.Jc) return;
+    const wantLeft = isWantLeft(unit);
+    // soldier_0 (knife) base sprite natively faces LEFT; bow/pike/cavalry natively face RIGHT
+    const nativeFacesLeft = unit.Xk === 'knife';
+    const sign = wantLeft === nativeFacesLeft ? 1 : -1;
+    const mag = Math.abs(unit.bk.scaleX) || 1;
+    unit.bk.scaleX = sign * mag;
+    if (unit.Xk === 'bow' && unit.bk.rotation !== 0) {
+      unit.bk.rotation = 0;
+    }
+    if (unit.Xk === 'pike') {
+      centerPikeFrame(unit.bk);
+      if (unit.TS && unit.RS) {
+        const rsX = wantLeft ? 16 : 64;
+        if (unit.TS.x !== rsX) {
+          unit.TS.x = rsX;
+          if (unit.currentState !== 'UnitAttack') {
+            unit.RS.x = rsX;
+          }
+        }
+      }
+    }
+  }
+  ['wk', 'Yk', 'Gk', 'Hk', 'update'].forEach(function (fn) {
+    const orig = Hs.prototype[fn];
+    if (typeof orig !== 'function') return;
+    Hs.prototype[fn] = function () {
+      const r = orig.apply(this, arguments);
       faceSpawnEntrance(this);
-      return origHk.apply(this, arguments);
+      return r;
     };
+  });
+  if (typeof Gs !== 'undefined' && Gs.prototype && typeof Gs.prototype._k === 'function') {
+    const origJumpTick = Gs.prototype._k;
+    Gs.prototype._k = function () {
+      if (this instanceof Hs && this.bk) {
+        this.bk.scaleX = Math.abs(this.bk.scaleX) || 1;
+      }
+      const r = origJumpTick.apply(this, arguments);
+      if (this instanceof Hs) {
+        faceSpawnEntrance(this);
+      }
+      return r;
+    };
+  }
+  if (typeof oi !== 'undefined' && oi.prototype) {
+    const origBowAttack = oi.prototype.attack;
+    if (typeof origBowAttack === 'function') {
+      oi.prototype.attack = function () {
+        const r = origBowAttack.apply(this, arguments);
+        if (this.bk) {
+          Laya.Tween.killAll(this.bk);
+          this.bk.rotation = 0;
+        }
+        faceSpawnEntrance(this);
+        return r;
+      };
+    }
+    const origBowExitAttack = oi.prototype.Wk;
+    if (typeof origBowExitAttack === 'function') {
+      oi.prototype.Wk = function () {
+        if (this.bk) {
+          Laya.Tween.killAll(this.bk);
+          this.bk.rotation = 0;
+        }
+        faceSpawnEntrance(this);
+      };
+    }
   }
 })();
