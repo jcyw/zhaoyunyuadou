@@ -177,6 +177,27 @@ def render_animated_frame(
     return canvas
 
 
+def render_in_frame_box(
+    sprite: Image.Image,
+    finfo: dict,
+    mode: str,
+    idx: int,
+    total: int,
+) -> Image.Image:
+    """严格将角色绘制在 atlas 帧的实际可见框 (sss.x, sss.y, fr.w, fr.h) 内，避免被图集裁剪切头切脚，且锚点 100% 对齐原版！"""
+    fr = finfo["frame"]
+    ss = finfo["sourceSize"]
+    sss = finfo.get("spriteSourceSize", {"x": 0, "y": 0})
+    fw, fh = fr["w"], fr["h"]
+    sx, sy = sss.get("x", 0), sss.get("y", 0)
+
+    # Render animation inside the exact (fw, fh) frame box so nothing is clipped by atlas packing
+    box_img = render_animated_frame(sprite, fw, fh, mode, idx, total, max_visual_px=None)
+    canvas = Image.new("RGBA", (ss["w"], ss["h"]), (0, 0, 0, 0))
+    canvas.paste(box_img, (sx, sy), box_img)
+    return canvas
+
+
 def paste_into_spine_region(
     sheet: Image.Image,
     sprite: Image.Image,
@@ -241,29 +262,26 @@ def main() -> None:
         # Static preview frame: soldier/soldier_{i}.png
         static_key = f"soldier/soldier_{s_idx}.png"
         if static_key in go_atlas["frames"]:
-            ss = go_atlas["frames"][static_key]["sourceSize"]
             dst = rep_go / static_key
             dst.parent.mkdir(parents=True, exist_ok=True)
-            render_animated_frame(sprite, ss["w"], ss["h"], "static", 0, 1, max_visual_px=76).save(dst)
+            render_in_frame_box(sprite, go_atlas["frames"][static_key], "static", 0, 1).save(dst)
             replaced_soldier_frames += 1
 
-        # Gather idle & attack sequences (keep visual character compact ~74px so it fits cleanly inside 80x80 tiles)
+        # Gather idle & attack sequences (render inside exact atlas frame box so nothing is ever clipped)
         prefix = f"soldier/anim/soldier_{s_idx}/"
         idle_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-zhan_"))
         atk_keys = sorted(k for k in go_atlas["frames"] if k.startswith(prefix + "skeleton-attack_"))
 
         for i, k in enumerate(idle_keys):
-            ss = go_atlas["frames"][k]["sourceSize"]
             dst = rep_go / k
             dst.parent.mkdir(parents=True, exist_ok=True)
-            render_animated_frame(sprite, ss["w"], ss["h"], "idle", i, len(idle_keys), max_visual_px=74).save(dst)
+            render_in_frame_box(sprite, go_atlas["frames"][k], "idle", i, len(idle_keys)).save(dst)
             replaced_soldier_frames += 1
 
         for i, k in enumerate(atk_keys):
-            ss = go_atlas["frames"][k]["sourceSize"]
             dst = rep_go / k
             dst.parent.mkdir(parents=True, exist_ok=True)
-            render_animated_frame(sprite, ss["w"], ss["h"], "attack", i, len(atk_keys), max_visual_px=74).save(dst)
+            render_in_frame_box(sprite, go_atlas["frames"][k], "attack", i, len(atk_keys)).save(dst)
             replaced_soldier_frames += 1
 
     # 1b. Replace path enemies (enemy/mob_0..3.png & enemy/zombie.png) with cute Yeti snow monsters
@@ -271,18 +289,17 @@ def main() -> None:
     replaced_enemy_frames = 0
     for e_idx, ek in enumerate(enemy_keys):
         if ek in go_atlas["frames"]:
-            ss = go_atlas["frames"][ek]["sourceSize"]
             dst = rep_go / ek
             dst.parent.mkdir(parents=True, exist_ok=True)
             yeti_var = ImageEnhance.Color(yeti_monster).enhance(1.0 + 0.12 * (e_idx % 3))
-            render_animated_frame(yeti_var, ss["w"], ss["h"], "static", 0, 1).save(dst)
+            render_in_frame_box(yeti_var, go_atlas["frames"][ek], "static", 0, 1).save(dst)
             replaced_enemy_frames += 1
 
-    # 2. Replace aDou Spine (主营“斗” -> 发光红金大礼盒，并将十字形 mesh 改为标准矩形 region 防止变形)
+    # 2. Replace aDou Spine (主营“斗” -> 发光红金大礼盒，抵消 dou 骨骼 +88.38° 旋转并居中对齐 3 颗红心正下方)
     adou_src = DECODED / "resources/anim/aDou/skeleton.png"
     adou_im = Image.open(adou_src).convert("RGBA")
     paste_into_spine_region(adou_im, gift_box, xy=(1, 12), size=(48, 64), rotate=True)
-    # Clear old emperor hat parts so gift box ribbon star stays clean
+    # Clear old emperor hat & dangling black tassel parts cleanly
     clear_spine_region(adou_im, xy=(104, 43), size=(36, 18), rotate=False)
     clear_spine_region(adou_im, xy=(104, 23), size=(18, 24), rotate=True)
     clear_spine_region(adou_im, xy=(201, 57), size=(13, 16), rotate=False)
@@ -292,7 +309,14 @@ def main() -> None:
 
     adou_json = json.loads((DECODED / "resources/anim/aDou/skeleton.json").read_text(encoding="utf8"))
     if "skins" in adou_json and "default" in adou_json["skins"] and "dou" in adou_json["skins"]["default"]:
-        adou_json["skins"]["default"]["dou"]["dou"] = {"x": 0, "y": 30, "width": 56, "height": 64}
+        # dou bone is rotated +88.38 deg (pointing straight up), so local +x is screen UP; rotation -88.38 keeps gift upright
+        adou_json["skins"]["default"]["dou"]["dou"] = {
+            "x": 28,
+            "y": 0,
+            "rotation": -88.38,
+            "width": 56,
+            "height": 56,
+        }
     for anim_data in adou_json.get("animations", {}).values():
         deform = anim_data.get("deform", {})
         if "default" in deform and "dou" in deform["default"]:

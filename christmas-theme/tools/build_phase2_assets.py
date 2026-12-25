@@ -104,18 +104,10 @@ def tint_rarity(im: Image.Image, rarity: int) -> Image.Image:
 
 
 def build_festive_panel(size: tuple[int, int], frame_im: Image.Image, dark_mode: bool = False) -> Image.Image:
-    """按目标宽高比自适应生成圣诞暖木弹窗框：
-    - 接近横向/方形（h/w <= 1.05）：使用 SeaGames 暖木雪顶原框（不畸变）。
-    - 竖长形或大底板（h/w > 1.05，如结算页、武器背包）：用均匀边框九宫格风格程序化绘制，
-      避免横向雪顶被纵向拉尖或遮挡顶部金币/标题栏。
+    """统一用均匀薄边九宫格暖木雪边面板绘制弹窗底板，
+    确保任何尺寸下顶部雪饰不遮挡标题/金币栏、底部不压住按钮下方提示文字。
     """
     w, h = size
-    if h / max(1, w) <= 1.05:
-        panel = frame_im.resize((w, h), Image.Resampling.LANCZOS).convert("RGBA")
-        if dark_mode:
-            panel = Image.alpha_composite(panel, Image.new("RGBA", (w, h), (16, 32, 54, 70)))
-        return panel
-
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(im)
     pad = 10
