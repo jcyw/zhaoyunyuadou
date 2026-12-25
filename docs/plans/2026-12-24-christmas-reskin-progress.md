@@ -41,6 +41,7 @@
 
 ## 变更日志
 
+- **2026-12-25**：全面升级为**西方圣诞 2 字人物体系**（克劳/鲁道/诺尔/艾莎/艾德/艾米/奥丁/奥拉/奥斯/杰克/杰瑞/杰西、守护主角蒂姆、反派坎普/格林/斯诺/弗洛），同步更新专属武器描述并替换 `gameObject/AutoAtlas` 中全部 36 帧单字合成部件为西方圣诞艺术单字，棋盘彻底告别三国汉字。
 - **2026-12-25**：完成第 3 期（战斗核心主体全换皮）：使用 SeaGames `volces_seedream_5_pro`（14 credits，累计 77 credits）生成 4 个 Q 版圣诞小兵拼版，替换 `gameObject/AutoAtlas` 全部 121 帧小兵站立/攻击序列帧；按 Spine UV 槽位将主营 `aDou` 换为发光红金大礼盒、路径敌人 `thief` 换为呆萌捣蛋雪怪；左下角牌库“营”换为圣诞礼盒屋；更新 `docs/ArtPrompt.md` 积分统计表。
 - **2026-12-24**：完成第 2 期（M6–M7）：使用 SeaGames CLI（`microsoft_gpt_image_2_5`，3 张 1024×1024 拼版仅耗 63 credits，不消耗编程额度）+ `build_phase2_assets.py` 四边泛洪真透明去底与图集回填 + 44 件圣诞装备文案 + 16 套 UV 保持 Spine 重塑 + `optimize_assets.py` RGBA 量化（66 个覆写资产总计仅 `5.19 MB`）；登记 `docs/ArtPrompt.md`；`run.py` 与 `gm-test.py` 回归通过。
 

@@ -14,13 +14,56 @@ import subprocess
 import sys
 from collections import deque
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 DECODED = ROOT / "apk-analysis" / "decoded"
 THEME = ROOT / "christmas-theme"
 ART_OUT = ROOT / "art_output"
 WORK_REP = THEME / "work" / "replacements"
+
+FONT_TITLE = Path(r"C:\Windows\Fonts\STHUPO.TTF")
+FONT_BOLD = Path(r"C:\Windows\Fonts\msyhbd.ttc")
+
+# Exact 20-char mapping for Ut.instance().Jc.Mp (generalParts_0..19)
+WESTERN_HERO_PARTS = [
+    "克", "劳",  # 0-1: 克劳 (赵云)
+    "奥", "丁",  # 2-3: 奥丁 (张飞)
+    "鲁", "道",  # 4-5: 鲁道 (马超)
+    "艾", "莎",  # 6-7: 艾莎 (关羽)
+    "德", "米",  # 8-9: 艾德/艾米 (关平/关兴)
+    "杰", "克",  # 10-11: 杰克 (黄忠)
+    "拉", "斯",  # 12-13: 奥拉/奥斯 (张苞/张翼)
+    "瑞", "西",  # 14-15: 杰瑞/杰西 (黄盖/黄祖)
+    "莉", "丝",  # 16-17: 莉丝 (甄宓)
+    "诺", "尔",  # 18-19: 诺尔 (刘备)
+]
+
+
+def draw_hero_part_glyph(char: str, w: int, h: int, tier: int = 0) -> Image.Image:
+    """绘制圣诞单字英雄部件（纯白高对比字形，游戏内自动叠加 #cd8831 暖金或高阶染色）。"""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    fsize = max(18, int(min(w, h) * 0.68))
+    font = ImageFont.truetype(str(FONT_TITLE if FONT_TITLE.exists() else FONT_BOLD), fsize)
+    bbox = draw.textbbox((0, 0), char, font=font, stroke_width=3)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    while (tw > w - 6 or th > h - 6) and fsize > 14:
+        fsize -= 2
+        font = ImageFont.truetype(str(FONT_TITLE if FONT_TITLE.exists() else FONT_BOLD), fsize)
+        bbox = draw.textbbox((0, 0), char, font=font, stroke_width=3)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x = (w - tw) // 2 - bbox[0]
+    y = (h - th) // 2 - bbox[1]
+    # Crisp dark outline + bright white body (multiplies cleanly with Laya's #cd8831 tint)
+    fill = (255, 255, 255, 255) if tier == 0 else ((255, 244, 190, 255) if tier == 4 else (255, 224, 128, 255))
+    stroke = (72, 42, 18, 255) if tier == 0 else (142, 32, 26, 255)
+    draw.text((x, y), char, font=font, fill=stroke, stroke_width=3, stroke_fill=stroke)
+    draw.text((x, y), char, font=font, fill=fill, stroke_width=0)
+    if tier >= 4:
+        # Small festive star sparkle at top corner for tier 4/5 hero parts
+        draw.ellipse((w - 11, 3, w - 3, 11), fill=(255, 248, 200, 255))
+    return im
 
 
 def remove_outer_bg(cell: Image.Image) -> Image.Image:
@@ -326,6 +369,24 @@ def main() -> None:
             fitted = render_animated_frame(yeti_var, fr["w"], fr["h"], "static", 0, 1)
             orig_sheet.paste((0, 0, 0, 0), (fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
             orig_sheet.paste(fitted, (fr["x"], fr["y"]), fitted)
+
+    # Pre-replace all 36 hero synthesis part glyphs (soldier/generalParts_*.png) with Western Christmas 2-char parts
+    replaced_part_frames = 0
+    for gk, finfo in go_atlas["frames"].items():
+        if not (gk.startswith("soldier/generalParts_") and gk.endswith(".png")):
+            continue
+        stem = gk[len("soldier/generalParts_") : -4]
+        parts = stem.split("_")
+        if not parts[0].isdigit():
+            continue
+        p_idx = int(parts[0])
+        tier = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+        if 0 <= p_idx < len(WESTERN_HERO_PARTS):
+            fr = finfo["frame"]
+            glyph = draw_hero_part_glyph(WESTERN_HERO_PARTS[p_idx], fr["w"], fr["h"], tier=tier)
+            orig_sheet.paste((0, 0, 0, 0), (fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
+            orig_sheet.paste(glyph, (fr["x"], fr["y"]), glyph)
+            replaced_part_frames += 1
 
     # Collect soldier frame jobs: (key, box_size, rendered_image, orig_anchor_cx, orig_anchor_cy)
     soldier_jobs: list[tuple[str, int, Image.Image, float, float]] = []
