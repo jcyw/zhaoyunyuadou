@@ -302,7 +302,21 @@ def main() -> None:
     orig_sheet = Image.open(DECODED / "resources/img/gameObject/AutoAtlas.png").convert("RGBA")
     orig_w, orig_h = orig_sheet.size
 
-    # Pre-replace enemy frames directly onto orig_sheet at their original coords
+    # Pre-replace enemy frames & soldier_2's flying pike spear directly onto orig_sheet at their original coords
+    weapons_16 = slice_grid(ART_OUT / "sheet_weapons_props.png", 4, 4)
+    frost_spear = weapons_16[3].rotate(-45, resample=Image.Resampling.BICUBIC, expand=True)
+    bb_sp = frost_spear.getbbox()
+    if bb_sp:
+        frost_spear = frost_spear.crop(bb_sp)
+
+    for pike_key in ["soldier/pike.png", "soldier/pikeEff1.png", "soldier/pikeEff2.png"]:
+        if pike_key in go_atlas["frames"]:
+            finfo = go_atlas["frames"][pike_key]
+            fr = finfo["frame"]
+            fitted = render_animated_frame(frost_spear, fr["w"], fr["h"], "static", 0, 1)
+            orig_sheet.paste((0, 0, 0, 0), (fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
+            orig_sheet.paste(fitted, (fr["x"], fr["y"]), fitted)
+
     enemy_keys = ["enemy/mob_0.png", "enemy/mob_1.png", "enemy/mob_2.png", "enemy/mob_3.png", "enemy/zombie.png"]
     for e_idx, ek in enumerate(enemy_keys):
         if ek in go_atlas["frames"]:
@@ -370,8 +384,13 @@ def main() -> None:
         new_sh = max(old_ss["h"], box)
         dx = (new_sw - old_ss["w"]) / 2.0
         dy = (new_sh - old_ss["h"]) / 2.0
-        sss_x = int(round(cx + dx - box / 2.0))
-        sss_y = int(round(cy + dy - box / 2.0))
+        # Keep soldier_2 anchored near left (original 41x68 sits beside pike.png), avoiding rightward drift when expanded
+        if "soldier_2" in k:
+            sss_x = 0
+            sss_y = int(round(cy + dy - box / 2.0))
+        else:
+            sss_x = int(round(cx + dx - box / 2.0))
+            sss_y = int(round(cy + dy - box / 2.0))
         sss_x = max(0, min(new_sw - box, sss_x))
         sss_y = max(0, min(new_sh - box, sss_y))
         finfo["frame"] = {"idx": 0, "x": px, "y": py, "w": box, "h": box}
