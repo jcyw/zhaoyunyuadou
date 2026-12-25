@@ -104,14 +104,45 @@ def tint_rarity(im: Image.Image, rarity: int) -> Image.Image:
 
 
 def build_festive_panel(size: tuple[int, int], frame_im: Image.Image, dark_mode: bool = False) -> Image.Image:
-    """用拼版图里的暖木雪顶弹窗框适配任意弹窗目标尺寸。"""
+    """按目标宽高比自适应生成圣诞暖木弹窗框：
+    - 接近横向/方形（h/w <= 1.05）：使用 SeaGames 暖木雪顶原框（不畸变）。
+    - 竖长形或大底板（h/w > 1.05，如结算页、武器背包）：用均匀边框九宫格风格程序化绘制，
+      避免横向雪顶被纵向拉尖或遮挡顶部金币/标题栏。
+    """
     w, h = size
-    panel = frame_im.resize((w, h), Image.Resampling.LANCZOS).convert("RGBA")
-    if dark_mode:
-        # Slightly deeper cozy night tint for dark dialogs
-        overlay = Image.new("RGBA", (w, h), (16, 32, 54, 85))
-        panel = Image.alpha_composite(panel, overlay)
-    return panel
+    if h / max(1, w) <= 1.05:
+        panel = frame_im.resize((w, h), Image.Resampling.LANCZOS).convert("RGBA")
+        if dark_mode:
+            panel = Image.alpha_composite(panel, Image.new("RGBA", (w, h), (16, 32, 54, 70)))
+        return panel
+
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    pad = 10
+    border = 14
+    rad = 22
+    # Warm wood outer frame + cream/night parchment interior
+    outer_col = (146, 84, 38, 255)
+    trim_col = (232, 186, 86, 255)
+    inner_col = (242, 232, 208, 248) if not dark_mode else (32, 52, 78, 242)
+    outline_col = (74, 36, 18, 255)
+
+    draw.rounded_rectangle((pad, pad, w - pad, h - pad), radius=rad, fill=outer_col, outline=outline_col, width=4)
+    draw.rounded_rectangle((pad + 6, pad + 6, w - pad - 6, h - pad - 6), radius=rad - 4, fill=trim_col)
+    draw.rounded_rectangle(
+        (pad + border, pad + border, w - pad - border, h - pad - border),
+        radius=rad - 8,
+        fill=inner_col,
+        outline=(176, 128, 66, 255),
+        width=2,
+    )
+    # Subtle low-profile snow trim along top corners (never intrudes into header/gold bar)
+    draw.rounded_rectangle((pad + 18, pad - 2, pad + 110, pad + 12), radius=7, fill=(246, 251, 255, 240))
+    draw.rounded_rectangle((w - pad - 110, pad - 2, w - pad - 18, pad + 12), radius=7, fill=(246, 251, 255, 240))
+    # Corner gold rivets
+    for cx, cy in [(pad + 14, pad + 14), (w - pad - 14, pad + 14), (pad + 14, h - pad - 14), (w - pad - 14, h - pad - 14)]:
+        draw.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=(255, 224, 120, 255), outline=outline_col, width=2)
+    return im
 
 
 def restyle_spine_texture(src_png: Path, dst_png: Path, style: str, sticker: Image.Image | None = None) -> None:
