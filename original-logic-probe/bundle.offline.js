@@ -19,36 +19,29 @@ window.localGM = {
 (function(){
   if (typeof Hs === 'undefined' || !Hs.prototype) return;
   if (new URLSearchParams(location.search).get('theme') === 'original') return;
-  function faceTarget(unit) {
-    if (!unit || !unit.bk || !unit.Jc || !unit.Jx || !unit.Jx.length) return;
-    let best = unit.Jx[0];
-    if (!best) return;
-    const ux = unit.Jc.x + (unit.Jc.width || 80) / 2;
-    const uy = unit.Jc.y + (unit.Jc.height || 80) / 2;
-    let bestD = Infinity;
-    for (let i = 0; i < unit.Jx.length; i++) {
-      const e = unit.Jx[i];
-      if (!e) continue;
-      const dx = (e.x || 0) + 40 - ux;
-      const dy = (e.y || 0) + 40 - uy;
-      const d = dx * dx + dy * dy;
-      if (d < bestD) { bestD = d; best = e; }
-    }
-    const tx = (best.x || 0) + 40;
-    if (Math.abs(tx - ux) < 4) return;
+  function faceSpawnEntrance(unit) {
+    if (!unit || !unit.bk || !unit.Jc) return;
+    // Lower half (player side, Sm===0 or y > 550): enemy spawns from bottom-left -> face LEFT (-1)
+    // Upper half (opponent side, Sm===1 or y <= 550): enemy spawns from top-right -> face RIGHT (+1)
+    const faceLeft = (unit.Sm === 0) || (unit.Sm == null && (unit.Jc.y || 0) > 550);
     const mag = Math.abs(unit.bk.scaleX) || 1;
-    unit.bk.scaleX = tx < ux ? -mag : mag;
+    unit.bk.scaleX = faceLeft ? -mag : mag;
+  }
+  const origYk = Hs.prototype.Yk;
+  if (origYk) {
+    Hs.prototype.Yk = function () {
+      const r = origYk.apply(this, arguments);
+      faceSpawnEntrance(this);
+      return r;
+    };
   }
   const origHk = Hs.prototype.Hk;
-  Hs.prototype.Hk = function () {
-    faceTarget(this);
-    return origHk.apply(this, arguments);
-  };
-  const origUpdate = Hs.prototype.update;
-  Hs.prototype.update = function () {
-    faceTarget(this);
-    return origUpdate.apply(this, arguments);
-  };
+  if (origHk) {
+    Hs.prototype.Hk = function () {
+      faceSpawnEntrance(this);
+      return origHk.apply(this, arguments);
+    };
+  }
 })();
 
 })();
