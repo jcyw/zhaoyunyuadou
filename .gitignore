@@ -29,3 +29,5 @@ christmas-theme/work/replacements/
 # SeaGames intermediate art output
 art_output/
 .seagames-cli/
+
+__pycache__/
